@@ -55,8 +55,8 @@ class TopologyDump(RyuApp):
                 {
                     'id': str(node.id),
                     'type': node.type.value,
-                    'ip': node.ip,
-                    'mac': node.mac,
+                    'ip': node.main_interface.ipv4 if node.main_interface else None,
+                    'mac': node.main_interface.mac if node.main_interface else None,
                     'label': node.label,
                     'state': node.state,
                 }
