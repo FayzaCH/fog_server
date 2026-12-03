@@ -384,14 +384,16 @@ class RyuMainAPI(ControllerBase):
                 result = result.encode()
             elif result and not isinstance(result, bytes):
                 raise TypeError('result must be bytes')
-            Request(
-                req_id, src, CoS.select(
-                    id=('=', self._get_post(json, 'cos_id', int, True)))[0],
-                data, result, req_host,
-                self._get_path(src, req_host, req_id),
-                self._get_post(json, 'state', int, True),
-                self._get_post(json, 'hreq_at', float, True),
-                self._get_post(json, 'dres_at', float)).insert()
+            if not Request(
+                    req_id, src, CoS.select(
+                        id=('=', self._get_post(json, 'cos_id', int, True)))[0],
+                    data, result, req_host,
+                    self._get_path(src, req_host, req_id),
+                    self._get_post(json, 'state', int, True),
+                    self._get_post(json, 'hreq_at', float, True),
+                    self._get_post(json, 'dres_at', float)).insert():
+                return HTTPResponse(text='Database insert failed', status=HTTP_INTERNAL)    
+            
             for attempt in json['attempts']:
                 attempt_no = self._get_post(attempt, 'attempt_no', int, True)
                 att_host = self._get_post(attempt, 'host')
@@ -403,27 +405,31 @@ class RyuMainAPI(ControllerBase):
                         rres_at = None
                 else:
                     rres_at = self._get_post(attempt, 'rres_at', float)
-                Attempt(req_id, src, attempt_no, att_host,
+                if not Attempt(
+                        req_id, src, attempt_no, att_host,
                         self._get_path(src, att_host, req_id, attempt_no),
                         self._get_post(attempt, 'state', int, True),
                         self._get_post(attempt, 'hreq_at', float, True),
                         self._get_post(attempt, 'hres_at', float), rres_at,
-                        self._get_post(attempt, 'dres_at', float)).insert()
+                        self._get_post(attempt, 'dres_at', float)).insert():
+                    return HTTPResponse(text='Database insert failed', status=HTTP_INTERNAL)
                 if 'responses' in attempt:
                     for response in attempt['responses']:
                         res_host = self._get_post(response, 'host', str, True)
-                        Response(req_id, src, attempt_no, res_host, NODE_ALGO,
-                                 None,
+                        if not Response(
+                            req_id, src, attempt_no, res_host, NODE_ALGO, None,
                                  self._get_post(response, 'cpu', float, True),
                                  self._get_post(response, 'ram', float, True),
                                  self._get_post(response, 'disk', float, True),
                                  self._get_post(response, 'timestamp', float,
-                                                True)).insert()
+                                                True)).insert():
+                            return HTTPResponse(text='Database insert failed', status=HTTP_INTERNAL)
                         path, bws, dels, jits, loss, ts, path_time = (
                             self._get_path(src, res_host, specs=True))
-                        Path(req_id, src, attempt_no, res_host, path,
+                        if not Path(req_id, src, attempt_no, res_host, path,
                              PATH_ALGO, path_time, bws, dels, jits, loss,
-                             PATH_WEIGHT, None, ts).insert()
+                             PATH_WEIGHT, None, ts).insert():
+                            return HTTPResponse(text='Database insert failed', status=HTTP_INTERNAL)
 
         except (KeyError, TypeError, ValueError) as e:
             file.exception('%s from %s', e.__class__.__name__,
