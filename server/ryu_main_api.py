@@ -392,8 +392,7 @@ class RyuMainAPI(ControllerBase):
                     self._get_post(json, 'state', int, True),
                     self._get_post(json, 'hreq_at', float, True),
                     self._get_post(json, 'dres_at', float)).insert():
-                return HTTPResponse(text='Database insert failed', status=HTTP_INTERNAL)    
-            
+                return HTTPResponse(text='Database insert failed', status = HTTP_INTERNAL)
             for attempt in json['attempts']:
                 attempt_no = self._get_post(attempt, 'attempt_no', int, True)
                 att_host = self._get_post(attempt, 'host')
