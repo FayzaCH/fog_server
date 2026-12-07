@@ -576,7 +576,7 @@ class Protocol(RyuApp):
                 file.error('Could not export paths to CSV')
         except Exception as e:
             console.error('%s %s', e.__class__.__name__, str(e))
-            file.error(e.__class__.__name__)
+            file.exception(e.__class__.__name__)
         finally:
             paths_saved.set()
 
