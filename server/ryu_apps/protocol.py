@@ -470,7 +470,6 @@ class Protocol(RyuApp):
                                               / my_proto, host_mac, _req_id)
                         if rres:
                             if rres[MyProtocol].state == RRES:
-                                paths_saved.wait()
                                 # install flows on switches
                                 in_port = self._topology.get_by_mac(eth_src,
                                                                     'port_no')
@@ -492,6 +491,8 @@ class Protocol(RyuApp):
                                 req.path = path
                                 req.attempts[att_no].path = path
                                 req.attempts[att_no]._algo_time = algo_time
+                                spawn(self._record_selected_path, _req_id, att_no, candidate_rank,
+                                      paths_saved, save_status)
                                 return
                             if rres[MyProtocol].state == RCAN:
                                 continue
@@ -583,6 +584,13 @@ class Protocol(RyuApp):
     # the following methods are inspired by
     # https://github.com/muzixing/ryu/blob/master/ryu/app/network_awareness/shortest_forwarding.py
 
+    def _record_selected_path(self, _req_id, attempt_no, candidate_rank, 
+                              paths_saved, save_status):
+        paths_saved.wait()
+        if not save_status['ok']:
+            console.error('Could not mark selected path: candidates not saved')
+            file.error('Could not mark selected path: candidates not saved')
+            
     def _install_flows(self, path, flow_info):
         in_port = flow_info['in_port']
         first_dp = self._switches.dps[path[0]]
