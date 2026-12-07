@@ -1378,13 +1378,16 @@ class Path(Model):
         timestamp: Path timestamp.
 
         relaxed: True if this path was selected in AHP relaxed mode, False otherwise. Default is False.
+
+        selected : True if this path was selected, False otherwise.
     '''
 
     def __init__(self, req_id, src: str, attempt_no: int, host: str,
                  path: list, algorithm: str, algo_time: float,
                  bandwidths: list, delays: list, jitters: list,
                  loss_rates: list, weight_type: str, weight: float,
-                 timestamp: float = 0, relaxed: bool = False):
+                 timestamp: float = 0, relaxed: bool = False, 
+                 selected: bool = False):
         self.req_id = req_id
         self.src = src
         self.attempt_no = attempt_no
@@ -1400,3 +1403,4 @@ class Path(Model):
         self.weight = weight
         self.timestamp = timestamp if timestamp else time()
         self.relaxed = relaxed
+        self.selected = selected
