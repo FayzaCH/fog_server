@@ -584,12 +584,40 @@ class Protocol(RyuApp):
     # the following methods are inspired by
     # https://github.com/muzixing/ryu/blob/master/ryu/app/network_awareness/shortest_forwarding.py
 
-    def _record_selected_path(self, _req_id, attempt_no, candidate_rank, 
+    def _record_selected_path(self, _req_id, attempt_no, candidate_rank,
                               paths_saved, save_status):
         paths_saved.wait()
         if not save_status['ok']:
             console.error('Could not mark selected path: candidates not saved')
             file.error('Could not mark selected path: candidates not saved')
+            return
+        src_ip, req_id = _req_id
+        candidates = Path.select(
+            req_id=('=', req_id),
+            src=('=', src_ip),
+            attempt_no=('=', attempt_no),
+            candidate_rank=('=', candidate_rank)
+        )
+
+        if candidates is None or len(candidates) != 1:
+            console.error(
+                'Expected one candidate path, found %s',
+                'none' if candidates is None else len(candidates)
+            )
+            file.error('Could not find exactly one candidate path')
+            return
+        selected_path = candidates[0]
+        selected_path.selected = True
+
+        if not selected_path.update(
+            _id=('req_id', 'src', 'attempt_no', 'candidate_rank')):
+            console.error('Could not mark selected path in database')
+            file.error('Could not mark selected path in databse')
+            return
+        
+        if not Path.as_csv(orders=('timestamp',)):
+            console.error('Could not export selected path to CSV')
+            file.error('Could not export selected path to CSV')
             
     def _install_flows(self, path, flow_info):
         in_port = flow_info['in_port']
