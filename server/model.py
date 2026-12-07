@@ -1386,7 +1386,7 @@ class Path(Model):
                  path: list, algorithm: str, algo_time: float,
                  bandwidths: list, delays: list, jitters: list,
                  loss_rates: list, weight_type: str, weight: float,
-                 timestamp: float = 0, relaxed: bool = False, 
+                 timestamp: float = 0, relaxed: bool = False,
                  selected: bool = False):
         self.req_id = req_id
         self.src = src
