@@ -112,6 +112,7 @@ create table if not exists paths (
     timestamp text,
     relaxed integer default 0,
     selected integer default 0,
+    candidate_rank integer,
 
     primary key (req_id, src, attempt_no, host, path),
 

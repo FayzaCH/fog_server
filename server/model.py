@@ -1387,7 +1387,7 @@ class Path(Model):
                  bandwidths: list, delays: list, jitters: list,
                  loss_rates: list, weight_type: str, weight: float,
                  timestamp: float = 0, relaxed: bool = False,
-                 selected: bool = False):
+                 selected: bool = False, candidate_rank: int = None):
         self.req_id = req_id
         self.src = src
         self.attempt_no = attempt_no
@@ -1404,3 +1404,4 @@ class Path(Model):
         self.timestamp = timestamp if timestamp else time()
         self.relaxed = relaxed
         self.selected = selected
+        self.candidate_rank = candidate_rank
