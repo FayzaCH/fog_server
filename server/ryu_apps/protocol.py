@@ -444,8 +444,9 @@ class Protocol(RyuApp):
                     self._topology, hosts, req, PATH_WEIGHT, strategy = PATH_STRATEGY,relax = PATH_RELAX)
                 algo_time = time() - t_start
                 if paths:
-                    spawn(self._save_paths, _req_id, att_no, paths, algo_time)
-                    for path_dict in paths:
+                    paths_saved = Event()
+                    spawn(self._save_paths, _req_id, att_no, paths, algo_time, paths_saved)
+                    for candidate_rank, path_dict in enumerate(paths, start=1):
                         console.info('Selecting host')
                         path = path_dict['path']
                         last_link = self._topology.get_link(path[-2], path[-1])
@@ -467,6 +468,7 @@ class Protocol(RyuApp):
                                               / my_proto, host_mac, _req_id)
                         if rres:
                             if rres[MyProtocol].state == RRES:
+                                paths_saved.wait()
                                 # install flows on switches
                                 in_port = self._topology.get_by_mac(eth_src,
                                                                     'port_no')
@@ -544,16 +546,20 @@ class Protocol(RyuApp):
         Response.as_csv(orders=('timestamp',))
         Path.as_csv(orders=('timestamp',))
 
-    def _save_paths(self, _req_id, attempt_no, paths, algo_time):
-        src_ip, req_id = _req_id
-        for candidate_rank, path_dict in enumerate(paths, start=1):
-            path, bws, dels, jits, loss, ts = get_path(path_dict['path'], True)
-            Path(req_id, src_ip, attempt_no, path[-1], path, PATH_ALGO,
-                 algo_time, bws, dels, jits, loss, PATH_WEIGHT,
-                 path_dict['length'], ts,
-                 path_dict.get('relaxed', False),
-                  candidate_rank=candidate_rank).insert()
-        Path.as_csv(orders=('timestamp',))
+    def _save_paths(self, _req_id, attempt_no, paths, algo_time,
+                    paths_saved):
+        try:
+            src_ip, req_id = _req_id
+            for candidate_rank, path_dict in enumerate(paths, start=1):
+                path, bws, dels, jits, loss, ts = get_path(path_dict['path'], True)
+                Path(req_id, src_ip, attempt_no, path[-1], path, PATH_ALGO,
+                     algo_time, bws, dels, jits, loss, PATH_WEIGHT,
+                     path_dict['length'], ts,
+                     path_dict.get('relaxed', False),
+                     candidate_rank=candidate_rank).insert()
+            Path.as_csv(orders=('timestamp',))
+        finally:
+            paths_saved.set()
 
     # the following methods are inspired by
     # https://github.com/muzixing/ryu/blob/master/ryu/app/network_awareness/shortest_forwarding.py
