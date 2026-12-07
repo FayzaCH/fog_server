@@ -546,12 +546,13 @@ class Protocol(RyuApp):
 
     def _save_paths(self, _req_id, attempt_no, paths, algo_time):
         src_ip, req_id = _req_id
-        for path_dict in paths:
+        for candidate_rank, path_dict in enumerate(paths, start=1):
             path, bws, dels, jits, loss, ts = get_path(path_dict['path'], True)
             Path(req_id, src_ip, attempt_no, path[-1], path, PATH_ALGO,
                  algo_time, bws, dels, jits, loss, PATH_WEIGHT,
                  path_dict['length'], ts,
-                 path_dict.get('relaxed', False)).insert()
+                 path_dict.get('relaxed', False),
+                  candidate_rank=candidate_rank).insert()
         Path.as_csv(orders=('timestamp',))
 
     # the following methods are inspired by
