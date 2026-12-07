@@ -475,7 +475,7 @@ def _convert(itr: list, cls):
                                        attempt_no=('=', item[2]))})
 
         if cls.__name__ is Response.__name__:
-            timestamp = datetime.timestamp(item[9])
+            timestamp = datetime.fromisoformat(str(item[9])).timestamp()
             obj = Response(
                 item[0], item[1], item[2], item[3], item[4], item[5], item[6],
                 item[7], item[8], timestamp, [
@@ -483,7 +483,7 @@ def _convert(itr: list, cls):
                            attempt_no=('=', item[2]), host=('=', item[3]))])
 
         if cls.__name__ is Path.__name__:
-            timestamp = datetime.timestamp(item[13])
+            timestamp = datetime.fromisoformat(str(item[13])).timestamp()
             relaxed = bool(item[14]) if item[14] != None else False
             selected = bool(item[15]) if item[15] is not None else False
             candidate_rank = item[16]
