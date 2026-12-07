@@ -302,19 +302,24 @@ class Connection:
 def _execute():
     global _queue
     global _rows
+
     while True:
+        sql, params, event = _queue.get()
+
         try:
-            sql, params, event = _queue.get()
             cursor = Connection().execute(sql, params)
+
             if sql[0:6] == 'select':
                 _rows[event] = cursor.fetchall()
-            event.set()
+
             if sql[0:6] != 'select' and _queue.empty():
                 cursor.connection.commit()
 
         except Exception as e:
             console.error('%s %s', e.__class__.__name__, str(e))
             file.exception(e.__class__.__name__)
+        finally:
+            event.set()
 
 
 Thread(target=_execute).start()
