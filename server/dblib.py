@@ -96,7 +96,7 @@ def insert(obj: Model):
         ))
 
         event.wait()
-        error = _errors.pop(event,None)
+        error = _errors.pop(event, None)
         if error is not None:
             raise error
         return True
@@ -332,6 +332,11 @@ def _execute():
             _errors[event] = e
             console.error('%s %s', e.__class__.__name__, str(e))
             file.exception(e.__class__.__name__)
+            try:
+                Connection().rollback()
+            except Exception as rollback_error:
+                console.error('%s %s', rollback_error.__class__.__name__, str(rollback_error))
+                file.exception('Database rollback failed')
         finally:
             event.set()
 
