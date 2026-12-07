@@ -612,13 +612,13 @@ class Protocol(RyuApp):
         if not selected_path.update(
             _id=('req_id', 'src', 'attempt_no', 'candidate_rank')):
             console.error('Could not mark selected path in database')
-            file.error('Could not mark selected path in databse')
+            file.error('Could not mark selected path in database')
             return
-        
+
         if not Path.as_csv(orders=('timestamp',)):
             console.error('Could not export selected path to CSV')
             file.error('Could not export selected path to CSV')
-            
+
     def _install_flows(self, path, flow_info):
         in_port = flow_info['in_port']
         first_dp = self._switches.dps[path[0]]
