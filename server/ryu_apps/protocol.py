@@ -445,7 +445,9 @@ class Protocol(RyuApp):
                 algo_time = time() - t_start
                 if paths:
                     paths_saved = Event()
-                    spawn(self._save_paths, _req_id, att_no, paths, algo_time, paths_saved)
+                    save_status = {'ok': False}
+                    spawn(self._save_paths, _req_id, att_no, paths, algo_time,
+                          paths_saved, save_status)
                     for candidate_rank, path_dict in enumerate(paths, start=1):
                         console.info('Selecting host')
                         path = path_dict['path']
@@ -547,17 +549,34 @@ class Protocol(RyuApp):
         Path.as_csv(orders=('timestamp',))
 
     def _save_paths(self, _req_id, attempt_no, paths, algo_time,
-                    paths_saved):
+                    paths_saved, saved_status):
         try:
             src_ip, req_id = _req_id
             for candidate_rank, path_dict in enumerate(paths, start=1):
                 path, bws, dels, jits, loss, ts = get_path(path_dict['path'], True)
-                Path(req_id, src_ip, attempt_no, path[-1], path, PATH_ALGO,
-                     algo_time, bws, dels, jits, loss, PATH_WEIGHT,
-                     path_dict['length'], ts,
-                     path_dict.get('relaxed', False),
-                     candidate_rank=candidate_rank).insert()
-            Path.as_csv(orders=('timestamp',))
+                if path is None:
+                    console.error('Could not convert candidate path')
+                    file.error('Could not convert candidate path')
+                    return
+                saved = Path(
+                    req_id, src_ip, attempt_no, path[-1], path, PATH_ALGO,
+                    algo_time, bws, dels, jits, loss, PATH_WEIGHT,
+                    path_dict['length'], ts,
+                    path_dict.get('relaxed', False),
+                    candidate_rank=candidate_rank
+                ).insert()
+
+                if not saved:
+                    console.error('Could not save candidate path')
+                    file.error('Could not save candidate path')
+                    return
+            saved_status['ok'] = True
+            if not Path.as_csv(orders=('timestamp',)):
+                console.error('Could not export paths to CSV')
+                file.error('Could not export paths to CSV')
+        except Exception as e:
+            console.error('%s %s', e.__class__.__name__, str(e))
+            file.error(e.__class__.__name__)
         finally:
             paths_saved.set()
 
