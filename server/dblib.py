@@ -259,12 +259,27 @@ def as_csv(cls, abs_path: str = '', fields: tuple = ('*',),
         try:
             if fields[0] == '*':
                 fields = _get_columns(cls)
+            timestamp_fields = {
+                'requests': ('hreq_at', 'dres_at'),
+                'attempts': ('hreq_at', 'hres_at', 'rres_at', 'dres_at'),
+                'responses': ('timestamp',),
+                'paths': ('timestamp',),
+            }
+            timestamp_indexes = [
+                i for i, field in enumerate(fields)
+                if field in timestamp_fields.get(_tables[cls.__name__], ())
+            ]
             with open(abs_path if abs_path else (
                     ROOT_PATH + '/data/' + _tables[cls.__name__] + _suffix + '.csv'),
                     'w', newline='') as csv_file:
                 csv_writer = writer(csv_file)
                 csv_writer.writerow(fields)
-                csv_writer.writerows(rows)
+                for row in rows:
+                    row = list(row)
+                    for i in timestamp_indexes:
+                        if row[i] is not None:
+                            row[i] = datetime.fromtimestamp(row[i])
+                    csv_writer.writerows(rows)
             return True
 
         except Exception as e:
@@ -279,12 +294,34 @@ def as_csv(cls, abs_path: str = '', fields: tuple = ('*',),
 #     UTILS
 # =============
 
+def _validate_timestamp_schema(connection):
+    columns_by_table = {
+        'request': ('hreq_at', 'hres_at'),
+        'attempts': ('hreq_at','hres_at', 'rres_at', 'dres_at'),
+        'responses': ('timestamp',),
+        'paths': ('timestamp',),
+    }
+    for table, columns in columns_by_table.items():
+        existing = {
+            row[1]: row[2].upper()
+            for row in connection.excute('PRAGMA table_info({})'.format(table))
+        }
+        if existing and any(existing.get(column) != 'REAL' for column in columns):
+            raise RuntimeError(
+                'Incompatible timestamp schema in {}: use a new test database; '
+                'existing databases require migration'.format(table))
 
 # singleton database connection
 class Connection:
     def __new__(self):
         if not hasattr(self, '_connection'):
-            self._connection = connect(DB_PATH)
+            connection = connect(DB_PATH)
+            try:
+                _validate_timestamp_schema(connection)
+            except Exception:
+                connection.close()
+                raise
+            self._connection = connection
             self._connection.executescript(DEFINITIONS).connection.commit()
             try:
                 with open(ROOT_PATH + '/cos.json') as f:
@@ -364,34 +401,19 @@ def _adapt(obj: Model):
         path = None
         if obj.path:
             path = str(obj.path)
-        hreq_at = datetime.fromtimestamp(obj.hreq_at)
-        dres_at = None
-        if obj.dres_at:
-            dres_at = datetime.fromtimestamp(obj.dres_at)
-        return (obj.id, src, obj.cos.id, obj.data, obj.result, obj.host,
-                path, obj.state, hreq_at, dres_at)
+        return(obj.id, src, obj.cos.id, obj.data, obj.result, obj.host,
+               path, obj.state, obj.hreq_at, obj.dres_at)
 
     if obj.__class__.__name__ is Attempt.__name__:
         path = None
         if obj.path:
             path = str(obj.path)
-        hreq_at = datetime.fromtimestamp(obj.hreq_at)
-        hres_at = None
-        if obj.hres_at:
-            hres_at = datetime.fromtimestamp(obj.hres_at)
-        rres_at = None
-        if obj.rres_at:
-            rres_at = datetime.fromtimestamp(obj.rres_at)
-        dres_at = None
-        if obj.dres_at:
-            dres_at = datetime.fromtimestamp(obj.dres_at)
         return (obj.req_id, obj.src, obj.attempt_no, obj.host, path,
-                obj.state, hreq_at, hres_at, rres_at, dres_at)
+                obj.state, obj.hreq_at, obj.hres_at, obj.rres_at, obj.dres_at)
 
     if obj.__class__.__name__ is Response.__name__:
-        timestamp = datetime.fromtimestamp(obj.timestamp)
         return (obj.req_id, obj.src, obj.attempt_no, obj.host, obj.algorithm,
-                obj.algo_time, obj.cpu, obj.ram, obj.disk, timestamp)
+                obj.algo_time, obj.cpu, obj.ram, obj.disk, obj.timestamp)
 
     if obj.__class__.__name__ is Path.__name__:
         path = None
@@ -409,10 +431,9 @@ def _adapt(obj: Model):
         loss_rates = None
         if obj.loss_rates:
             loss_rates = str(obj.loss_rates)
-        timestamp = datetime.fromtimestamp(obj.timestamp)
         return (obj.req_id, obj.src, obj.attempt_no, obj.host, path,
                 obj.algorithm, obj.algo_time, bandwidths, delays, jitters,
-                loss_rates, obj.weight_type, obj.weight, timestamp,
+                loss_rates, obj.weight_type, obj.weight, obj.timestamp,
                 obj.relaxed, obj.selected, obj.candidate_rank)
 
 
@@ -444,53 +465,37 @@ def _convert(itr: list, cls):
                 obj.set_min_disk(item[11])
 
         if cls.__name__ is Request.__name__:
-            hreq_at = datetime.timestamp(item[8])
-            dres_at = None
-            if item[9]:
-                dres_at = datetime.timestamp(item[9])
             obj = Request(
                 item[0], item[1], select(CoS, id=('=', item[2]))[0], item[3],
-                item[4], item[5], eval(item[6]), item[7], hreq_at, dres_at, {
+                item[4], item[5], eval(item[6]), item[7], item[8], item[9], {
                     att.attempt_no: att
                     for att in select(Attempt, req_id=('=', item[0]),
                                       src=('=', item[1]))})
 
         if cls.__name__ is Attempt.__name__:
-            hreq_at = datetime.timestamp(item[6])
-            hres_at = None
-            if item[7]:
-                hres_at = datetime.timestamp(item[7])
-            rres_at = None
-            if item[8]:
-                rres_at = datetime.timestamp(item[8])
-            dres_at = None
-            if item[9]:
-                dres_at = datetime.timestamp(item[9])
             obj = Attempt(
                 item[0], item[1], item[2], item[3], eval(item[4]), item[5],
-                hreq_at, hres_at, rres_at, dres_at, {
+                item[6], item[7], item[8], item[9], {
                     resp.host: resp
                     for resp in select(Response, req_id=('=', item[0]),
                                        src=('=', item[1]),
                                        attempt_no=('=', item[2]))})
 
         if cls.__name__ is Response.__name__:
-            timestamp = datetime.fromisoformat(str(item[9])).timestamp()
             obj = Response(
                 item[0], item[1], item[2], item[3], item[4], item[5], item[6],
-                item[7], item[8], timestamp, [
+                item[7], item[8], item[9], [
                     select(Path, req_id=('=', item[0]), src=('=', item[1]),
                            attempt_no=('=', item[2]), host=('=', item[3]))])
 
         if cls.__name__ is Path.__name__:
-            timestamp = datetime.fromisoformat(str(item[13])).timestamp()
             relaxed = bool(item[14]) if item[14] != None else False
             selected = bool(item[15]) if item[15] is not None else False
             candidate_rank = item[16]
             obj = Path(item[0], item[1], item[2], item[3], eval(item[4]),
                        item[5], item[6], eval(item[7]), eval(item[8]),
                        eval(item[9]), eval(item[10]), item[11], item[12],
-                       timestamp, relaxed, selected, candidate_rank)
+                       item[13], relaxed, selected, candidate_rank)
 
         ret.append(obj)
     return ret
