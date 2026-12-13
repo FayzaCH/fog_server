@@ -296,7 +296,7 @@ def as_csv(cls, abs_path: str = '', fields: tuple = ('*',),
 
 def _validate_timestamp_schema(connection):
     columns_by_table = {
-        'request': ('hreq_at', 'hres_at'),
+        'requests': ('hreq_at', 'dres_at'),
         'attempts': ('hreq_at','hres_at', 'rres_at', 'dres_at'),
         'responses': ('timestamp',),
         'paths': ('timestamp',),
@@ -304,7 +304,7 @@ def _validate_timestamp_schema(connection):
     for table, columns in columns_by_table.items():
         existing = {
             row[1]: row[2].upper()
-            for row in connection.excute('PRAGMA table_info({})'.format(table))
+            for row in connection.execute('PRAGMA table_info({})'.format(table))
         }
         if existing and any(existing.get(column) != 'REAL' for column in columns):
             raise RuntimeError(
