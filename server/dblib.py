@@ -279,7 +279,7 @@ def as_csv(cls, abs_path: str = '', fields: tuple = ('*',),
                     for i in timestamp_indexes:
                         if row[i] is not None:
                             row[i] = datetime.fromtimestamp(row[i])
-                    csv_writer.writerows(rows)
+                    csv_writer.writerow(row)
             return True
 
         except Exception as e:
